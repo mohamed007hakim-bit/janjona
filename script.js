@@ -43,13 +43,32 @@ function tick(){
 tick(); setInterval(tick, 1000);
 
 /* audio */
-const bg = $('#bg'), sfx = $('#sfx'), mbtn = $('#music');
-let musicOk = true;
-bg.volume = .55;
-bg.addEventListener('error', () => { musicOk = false; mbtn.classList.remove('on'); });
+const bg = $('#bg'), mbtn = $('#music');
+let userPaused = false;
+bg.loop = true;            // الموسيقى بتتعاد من الأول كل ما تخلص
+bg.volume = .6;
+bg.addEventListener('error', () => { mbtn.style.display = 'none'; });
+mbtn.classList.add('muted');
+
+function startMusic(){
+  if (userPaused || !bg.paused) return Promise.resolve();
+  return bg.play().then(() => {
+    mbtn.classList.remove('muted');
+    detach();
+  }).catch(() => {});
+}
+/* المتصفح بيمنع الصوت قبل أول لمسة، فنجرّب على طول، ولو اتمنع بيبدأ مع أول لمسة في أي مكان */
+const unlockEvents = ['pointerdown','touchend','click','keydown'];
+function onFirstGesture(e){
+  if (e.target && e.target.closest && e.target.closest('#music')) return;
+  startMusic();
+}
+function detach(){ unlockEvents.forEach(ev => window.removeEventListener(ev, onFirstGesture, true)); }
+unlockEvents.forEach(ev => window.addEventListener(ev, onFirstGesture, true));
+startMusic();
 mbtn.addEventListener('click', () => {
-  if (bg.paused){ bg.play().catch(()=>{}); mbtn.classList.remove('muted'); }
-  else { bg.pause(); mbtn.classList.add('muted'); }
+  if (bg.paused){ userPaused = false; bg.play().then(() => mbtn.classList.remove('muted')).catch(()=>{}); }
+  else { userPaused = true; bg.pause(); mbtn.classList.add('muted'); }
 });
 
 /* open envelope */
@@ -65,8 +84,7 @@ function openEnv(){
   }
   opened = true;
   env.classList.add('open');
-  try { sfx.currentTime = 0; sfx.play().catch(()=>{}); } catch(e){}
-  bg.play().then(() => { if (musicOk) mbtn.classList.add('on'); }).catch(()=>{});
+  startMusic();
   burst(window.innerWidth/2, window.innerHeight*0.55, 46);
   setTimeout(() => {
     gate.classList.add('gone');
